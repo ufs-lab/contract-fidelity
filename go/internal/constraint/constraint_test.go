@@ -133,3 +133,29 @@ func TestCompileDocPatterns(t *testing.T) {
 		t.Fatal("a project pattern must win")
 	}
 }
+
+func TestBoundOf(t *testing.T) {
+	ledgerID := Closed(1, 2147483647)
+	for _, c := range []struct {
+		iv   Interval
+		op   string
+		k    float64
+		want Bound
+	}{
+		{ledgerID, "<=", 0, BoundExact},
+		{ledgerID, "<", 1, BoundExact},
+		{ledgerID, "==", 0, BoundExact},
+		{ledgerID, ">", 2147483647, BoundExact},
+		{ledgerID, ">=", 2147483648, BoundExact},
+		{ledgerID, ">", 4294967295, BoundLoose},
+		{ledgerID, "<", 0, BoundLoose},
+		{Closed(400, 599), ">=", 400, BoundExact},
+		{Closed(400, 599), "<=", 599, BoundExact},
+		{Closed(400, 599), "<=", 999, BoundLoose},
+		{Interval{Lo: 0, LoExclusive: true, Hi: math.Inf(1)}, "<=", 0, BoundExact},
+	} {
+		if got := BoundOf(c.iv, c.op, c.k); got != c.want {
+			t.Errorf("BoundOf(%v, %q, %v) = %s, want %s", c.iv, c.op, c.k, got, c.want)
+		}
+	}
+}

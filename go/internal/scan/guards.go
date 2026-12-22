@@ -90,7 +90,9 @@ func (p *Program) comparisonGuard(pkg *packages.Package, be *ast.BinaryExpr) (De
 		if verdict == constraint.Undecided {
 			continue
 		}
-		return p.deadGuard(pkg, be, be, verdict, v, g), true
+		f := p.deadGuard(pkg, be, be, verdict, v, g)
+		f.Bound = constraint.BoundOf(g.Interval, op, k)
+		return f, true
 	}
 	return DeadGuard{}, false
 }

@@ -40,6 +40,10 @@ type DeadGuard struct {
 	// Origin is "contract" or "inferred": which source supplied the
 	// guarantee.
 	Origin string `json:"origin"`
+	// Bound says how a numeric guard meets the guarantee: "exact" when it
+	// checks the edge the contract states, "loose" when it lets values
+	// outside the contract through. Empty for a guard that compares no number.
+	Bound constraint.Bound `json:"bound,omitempty"`
 }
 
 // Fingerprint identifies the finding across edits: the guard text, the

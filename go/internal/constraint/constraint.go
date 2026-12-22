@@ -131,6 +131,42 @@ func canEqual(iv Interval, k float64) bool {
 	return true
 }
 
+// Bound says how a decided comparison meets the edge of an interval.
+type Bound string
+
+const (
+	// BoundExact is a comparison at the edge of the interval.
+	BoundExact Bound = "exact"
+	// BoundLoose is a comparison beyond the edge: as a boundary check it
+	// accepts values the interval does not hold.
+	BoundLoose Bound = "loose"
+)
+
+// BoundOf classifies a comparison DecideComparison has decided. The edges
+// are those of integers: `v < 1` and `v <= 0` both check a minimum of 1.
+func BoundOf(iv Interval, op string, k float64) Bound {
+	lo, hi := iv.Lo, iv.Hi
+	if iv.LoExclusive {
+		lo++
+	}
+	if iv.HiExclusive {
+		hi--
+	}
+	exact := false
+	switch op {
+	case ">", "<=":
+		exact = k == hi || k == lo-1
+	case ">=", "<":
+		exact = k == lo || k == hi+1
+	case "==", "!=":
+		exact = k == lo-1 || k == hi+1
+	}
+	if exact {
+		return BoundExact
+	}
+	return BoundLoose
+}
+
 // DecideComparison decides `value OP k` where value ranges over iv. The
 // operator is the Go token text: ">", ">=", "<", "<=", "==", "!=".
 func DecideComparison(iv Interval, op string, k float64) Verdict {
