@@ -661,6 +661,12 @@ on it, so the nil guards that matter are on arrays and maps: the generated
 decode admits `null` for those, and the spec's `required` without
 `nullable` is what makes the check dead.
 
+A numeric finding carries `bound` in the JSON output. `exact` means the
+guard checks the edge the contract states. `loose` means it lets values
+outside the contract through: `id > 4294967295` against a maximum of
+2147483647. The decoder does not enforce `minimum` and `maximum`, so a loose
+boundary check is one to tighten, not to delete.
+
 ### Two sources of a guarantee, in Go
 
 `inferConstraints` (default `true`) lets the program's own types and writes
