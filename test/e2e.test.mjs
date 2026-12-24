@@ -77,6 +77,15 @@ test("the contracts audit sees class models, not just interfaces", () => {
   );
 });
 
+test("check refuses an option instead of ignoring it", () => {
+  const res = spawnSync(process.execPath, [BIN, "check", "--list"], {
+    cwd: PROJECT,
+    encoding: "utf8",
+  });
+  assert.equal(res.status, 2);
+  assert.match(res.stderr, /check accepts no options, got --list/);
+});
+
 test("the CLI rejects an unknown command", () => {
   const out = run(["nonsense"]);
   assert.match(out, /unknown command nonsense/);

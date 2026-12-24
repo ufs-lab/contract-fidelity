@@ -17,6 +17,7 @@ It reports where the two disagree.
 
 | Command | What it reports |
 | --- | --- |
+| `contract-fidelity check` | Both gates below, `dead-code` and `widening`, over one load of the project. |
 | `contract-fidelity dead-code` | A guarantee was dropped, and code downstream guards a value that cannot arrive. |
 | `contract-fidelity widening` | The widening alone. A declaration is wider than every value that reaches it. |
 | `contract-fidelity contracts` | An audit. Every guarantee the tool believes it read. |
@@ -443,6 +444,8 @@ A census made only of test-file writers proves nothing about production.
 ## Commands
 
 ```bash
+contract-fidelity check                                  # both ratchet checks, one load
+
 contract-fidelity dead-code                              # ratchet check
 contract-fidelity dead-code --list                       # every violation, with context
 contract-fidelity dead-code --list --exclude-boundary-checks
@@ -459,7 +462,11 @@ contract-fidelity optional-fields --list --json
 ```
 
 The scan builds a real TypeScript program from the configured `tsconfig`.
-It takes a few seconds.
+It takes a few seconds on a small project, and about a minute and 4 GB of heap
+on one with 5 million symbols.
+Nearly all of that is the load, which `dead-code` and `widening` share.
+Use `check` in CI: it loads the project once and runs both.
+It accepts no options, and it fails when either check fails.
 The tool needs the checker to follow a value across a call, and no regex is an
 honest substitute.
 
@@ -573,6 +580,7 @@ That handoff is the point.
 | `src/graph.mjs` | The whole-program value graph, its lattice, and the fixed point. |
 | `src/analyze.mjs` | Guard shapes, and the flow between them. |
 | `src/carriers.mjs` | Parameters, locals, return types, casts and collection elements. |
+| `src/project.mjs` | One load of the project: the program and its graph, for both checks. |
 | `src/program.mjs` | The shared TypeScript program, and the file-scope rules. |
 | `src/config.mjs` | Configuration load and validation. |
 | `src/ratchet.mjs` | The down-only baseline. |

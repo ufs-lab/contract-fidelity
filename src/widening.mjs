@@ -31,16 +31,14 @@ import ts from "typescript";
 import { join, relative } from "node:path";
 
 import {
-  createProgram,
   getConfig,
   REPO_ROOT,
   isTestFile,
-  isScannedPath,
   isScannedFile,
 } from "./program.mjs";
 import { createRatchet } from "./ratchet.mjs";
-import { countContractGuarantees } from "./contract.mjs";
-import { buildGraph, constrainedFields } from "./graph.mjs";
+import { constrainedFields } from "./graph.mjs";
+import { loadProject } from "./project.mjs";
 import {
   isApplicableSuggestion,
   alignSuggestion,
@@ -143,28 +141,8 @@ function keepFinding(finding) {
   return isApplicableSuggestion(finding.suggestedType, finding.declared);
 }
 
-export function collectViolations() {
-  const program = createProgram();
-  const checker = program.getTypeChecker();
-
-  // Refuse to report "clean" while checking nothing. Contract files can exist
-  // and still yield no guarantees - a generator template whose every property
-  // is optional gives this rule nothing to enforce, and a silent pass would
-  // read as a verified one.
-  if (countContractGuarantees(program, checker) === 0) {
-    throw new Error(
-      "contract files were found but state no guarantees this rule can use - " +
-        "every property is optional, or the generator template is not recognised. " +
-        "A pass here would be vacuous, so it is an error instead.",
-    );
-  }
-
-  // The graph spans test files too - see census.mjs. A test that writes null
-  // proves a branch is reachable; a test is never a violation site.
-  const graph = buildGraph(program, checker, {
-    rootDir: REPO_ROOT,
-    isCandidateFile: (sf) => isScannedPath(sf.fileName),
-  });
+export function collectViolations({ project = loadProject() } = {}) {
+  const { graph } = project;
   const fields = constrainedFields(graph);
 
   const byFile = new Map();
@@ -295,13 +273,14 @@ const ratchet = createRatchet({
     "Narrow the declaration to the type named on each finding. That is what stops the defensive check being written.",
 });
 
-async function main(argv) {
-  if (argv.includes("--list")) return ratchet.list();
-  if (argv.includes("--json")) return ratchet.json();
+async function main(argv, { project } = {}) {
+  const options = { project };
+  if (argv.includes("--list")) return ratchet.list(options);
+  if (argv.includes("--json")) return ratchet.json(options);
   if (argv.includes("--update-baseline")) {
-    return ratchet.updateBaseline(argv.includes("--force"));
+    return ratchet.updateBaseline(argv.includes("--force"), options);
   }
-  return ratchet.check();
+  return ratchet.check(options);
 }
 
 

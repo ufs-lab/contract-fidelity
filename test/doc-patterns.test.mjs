@@ -103,3 +103,16 @@ test("a prose guarantee records that prose is where it came from", () => {
     "prose",
   );
 });
+
+// `check` reads each field's guarantee more than once, and a `g` or `y` pattern
+// keeps its place between two reads.
+for (const flags of ["g", "y"]) {
+  test(`a pattern with the ${flags} flag gives the same answer on every read`, () => {
+    const extraPatterns = compileDocPatterns([
+      { source: "strictly positive", flags, kind: "positive" },
+    ]);
+    const read = () =>
+      constraintFromDoc("strictly positive", { extraPatterns })?.kind;
+    assert.deepEqual([read(), read(), read()], Array(3).fill("positive"));
+  });
+}
