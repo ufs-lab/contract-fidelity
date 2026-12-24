@@ -296,6 +296,9 @@ export function constraintFromDoc(
     // Project patterns first: a codebase that configures one has said its
     // prose is the more specific description of its own generator.
     for (const pattern of [...extraPatterns, ...NUMERIC_DOC_PATTERNS]) {
+      // A `g` or `y` pattern resumes where its last match ended, so what a
+      // field guarantees would depend on which field was read before it.
+      pattern.re.lastIndex = 0;
       const m = pattern.re.exec(sentence);
       if (m) {
         return {

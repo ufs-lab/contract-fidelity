@@ -26,18 +26,17 @@ import {
   contractPathRe,
   REPO_ROOT,
   isScannedFile,
-  isScannedPath,
 } from "./program.mjs";
 import { createRatchet } from "./ratchet.mjs";
 
 import {
   constraintForClientProperty,
   contractPathFor,
-  countContractGuarantees,
 } from "./contract.mjs";
 import { constraintOfExpression, verdictAcrossCallSites } from "./census.mjs";
 import { verdictAcrossWrites } from "./fields.mjs";
-import { buildGraph, constrainedFields } from "./graph.mjs";
+import { constrainedFields } from "./graph.mjs";
+import { buildProjectGraph, loadProject } from "./project.mjs";
 import {
   classifyGuard,
   referencesTo,
@@ -348,18 +347,14 @@ function isBoundaryCheck(finding) {
 export function analyzeProgram(
   program,
   checker,
-  { rootDir, excludeBoundaryChecks = false },
+  {
+    rootDir,
+    excludeBoundaryChecks = false,
+    graph = buildProjectGraph(program, checker, rootDir),
+  },
 ) {
   const isScanned = (sourceFile) => isScannedFile(sourceFile, rootDir);
   const findings = [];
-
-  // The graph spans test files too - see census.mjs. The same exclusions
-  // `widening` applies hold here: a shape that is cast, parsed or awaited
-  // holds values the census never saw, so it proves nothing.
-  const graph = buildGraph(program, checker, {
-    rootDir,
-    isCandidateFile: (sf) => isScannedPath(sf.fileName, rootDir),
-  });
 
   for (const sf of program.getSourceFiles()) {
     if (!isScanned(sf)) continue;
@@ -372,26 +367,16 @@ export function analyzeProgram(
   return excludeBoundaryChecks ? all.filter((f) => !isBoundaryCheck(f)) : all;
 }
 
-export function collectViolations({ excludeBoundaryChecks = false } = {}) {
-  const program = createProgram();
-  const checker = program.getTypeChecker();
-
-  // Refuse to report "clean" while checking nothing. Contract files can exist
-  // and still yield no guarantees - a generator template whose every property
-  // is optional gives this rule nothing to enforce, and a silent pass would
-  // read as a verified one.
-  if (countContractGuarantees(program, checker) === 0) {
-    throw new Error(
-      "contract files were found but state no guarantees this rule can use - " +
-        "every property is optional, or the generator template is not recognised. " +
-        "A pass here would be vacuous, so it is an error instead.",
-    );
-  }
-
+export function collectViolations({
+  excludeBoundaryChecks = false,
+  project = loadProject(),
+} = {}) {
+  const { program, checker, graph } = project;
   const byFile = new Map();
   for (const f of analyzeProgram(program, checker, {
     rootDir: REPO_ROOT,
     excludeBoundaryChecks,
+    graph,
   })) {
     if (!byFile.has(f.file)) byFile.set(f.file, []);
     byFile.get(f.file).push(f);
@@ -501,9 +486,10 @@ const ratchet = createRatchet({
     "Delete the dead branch, or keep the contract type on the signature that dropped it.",
 });
 
-async function main(argv) {
+async function main(argv, { project } = {}) {
   if (argv.includes("--contracts")) return contracts();
   const options = {
+    project,
     // `trustContract: false` says the team validates at its boundary on
     // purpose, so only widened cases are reported.
     excludeBoundaryChecks:
